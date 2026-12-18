@@ -7,11 +7,20 @@ async function removeEmptyFields(
   requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
   if (requestOptions.body) {
-    requestOptions.body = Object.fromEntries(
+    const body = Object.fromEntries(
       Object.entries(requestOptions.body).filter(
         ([, value]) => value !== '' && value !== undefined,
       ),
     );
+
+    if (typeof body.customAttributes === 'string') body.customAttributes = JSON.parse(body.customAttributes);
+    if (body.customAttributes !== undefined && (body.customAttributes === null || typeof body.customAttributes !== 'object' || Array.isArray(body.customAttributes))) {
+      throw new Error('Custom Contact Fields must be a JSON object');
+    }
+
+    if (body.customAttributes && Object.keys(body.customAttributes).length === 0) delete body.customAttributes;
+
+    requestOptions.body = body;
   }
 
   return requestOptions;
@@ -72,7 +81,7 @@ export const contactDescription: INodeProperties[] = [
         name: 'Update',
         value: 'update',
         action: 'Update a contact',
-        description: 'Update the name or email of a contact',
+        description: 'Update contact details and custom fields',
         routing: {
           request: {
             method: 'PATCH',
@@ -184,6 +193,25 @@ export const contactDescription: INodeProperties[] = [
       send: {
         type: 'body',
         property: 'tagId',
+      },
+    },
+  },
+  {
+    displayName: 'Custom Contact Fields',
+    name: 'customAttributes',
+    type: 'json',
+    default: '',
+    description: 'Optional JSON object of variable names and text values',
+    displayOptions: {
+      show: {
+        resource: ['contact'],
+        operation: ['create', 'update'],
+      },
+    },
+    routing: {
+      send: {
+        type: 'body',
+        property: 'customAttributes',
       },
     },
   },

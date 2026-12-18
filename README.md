@@ -61,3 +61,7 @@ Sending messages may require an active messaging channel connected to your MexiC
 ## License
 
 MIT
+
+## Flow variables and custom fields
+
+Start Flow accepts optional text-valued variables (e.g. `order_number`). Create Contact accepts custom contact fields; Update Contact merges provided fields. Completed Flow can return selected output variables by comma-separated name. Deploy the updated MexiChat API before using these features.

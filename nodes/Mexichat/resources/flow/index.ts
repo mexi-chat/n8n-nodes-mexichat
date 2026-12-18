@@ -1,19 +1,27 @@
 import type {
+  IDataObject,
   INodeProperties,
   IHttpRequestOptions,
 } from 'n8n-workflow';
 
-async function removeEmptyRequestId(
+async function prepareFlowBody(
   requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-  const body = requestOptions.body;
+  if (requestOptions.body && typeof requestOptions.body === 'object') {
+    const body = { ...requestOptions.body as IDataObject };
 
-  if (body && typeof body === 'object' && 'requestId' in body) {
-    const { requestId, ...remainingBody } = body;
+    if (!body.requestId) delete body.requestId;
 
-    if (!requestId) {
-      requestOptions.body = remainingBody;
+    const value = body.variables;
+    if (typeof value === 'string') body.variables = value.trim() ? JSON.parse(value) : undefined;
+
+    if (body.variables !== undefined && (body.variables === null || typeof body.variables !== 'object' || Array.isArray(body.variables))) {
+      throw new Error('Flow Variables must be a JSON object');
     }
+
+    if (!body.variables || Object.keys(body.variables).length === 0) delete body.variables;
+
+    requestOptions.body = body;
   }
 
   return requestOptions;
@@ -42,7 +50,7 @@ export const flowDescription: INodeProperties[] = [
             url: '/flows/start',
           },
           send: {
-            preSend: [removeEmptyRequestId],
+            preSend: [prepareFlowBody],
           },
         },
       },
@@ -108,6 +116,25 @@ export const flowDescription: INodeProperties[] = [
       send: {
         type: 'body',
         property: 'requestId',
+      },
+    },
+  },
+  {
+    displayName: 'Flow Variables',
+    name: 'variables',
+    type: 'json',
+    default: '',
+    description: 'Optional JSON object of variable names and text values',
+    displayOptions: {
+      show: {
+        resource: ['flow'],
+        operation: ['start'],
+      },
+    },
+    routing: {
+      send: {
+        type: 'body',
+        property: 'variables',
       },
     },
   },

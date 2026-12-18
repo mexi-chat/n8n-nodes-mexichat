@@ -77,12 +77,21 @@ export class MexichatTrigger implements INodeType {
         ],
         default: 'newContact',
       },
+      {
+        displayName: 'Output Variable Names',
+        name: 'outputVariables',
+        type: 'string',
+        default: '',
+        description: 'Comma-separated variable names to include in completed flow results',
+        displayOptions: { show: { event: ['completedFlow'] } },
+      },
     ],
   };
 
   async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
     const event = this.getNodeParameter('event') as keyof typeof events;
     const configuration = events[event];
+    const outputVariables = event === 'completedFlow' ? String(this.getNodeParameter('outputVariables', '')).trim() : '';
 
     const response = (await this.helpers.httpRequestWithAuthentication.call(
       this,
@@ -91,6 +100,7 @@ export class MexichatTrigger implements INodeType {
         method: 'GET',
         url: `https://api.mexichat.tech/v1/integrations/${configuration.path}`,
         json: true,
+        ...(outputVariables ? { qs: { outputVariables } } : {}),
       },
     )) as MexichatEvent[];
 
