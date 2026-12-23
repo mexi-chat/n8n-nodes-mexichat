@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-mexichat",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MexiChat integration for n8n to manage contacts, send messages and automate customer conversations.",
   "license": "MIT",
   "homepage": "https://mexichat.tech",
