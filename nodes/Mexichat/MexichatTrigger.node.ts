@@ -78,12 +78,25 @@ export class MexichatTrigger implements INodeType {
         default: 'newContact',
       },
       {
-        displayName: 'Output Variable Names',
-        name: 'outputVariables',
-        type: 'string',
-        default: '',
-        description: 'Comma-separated variable names to include in completed flow results',
-        displayOptions: { show: { event: ['completedFlow'] } },
+        displayName: 'Additional Options',
+        name: 'additionalOptions',
+        type: 'collection',
+        placeholder: 'Add Option',
+        default: {},
+        displayOptions: {
+          show: {
+            event: ['completedFlow'],
+          },
+        },
+        options: [
+          {
+            displayName: 'Output Variable Names',
+            name: 'outputVariables',
+            type: 'string',
+            default: '',
+            description: 'Comma-separated variable names to include in completed flow results',
+          },
+        ],
       },
     ],
   };
@@ -91,35 +104,40 @@ export class MexichatTrigger implements INodeType {
   async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
     const event = this.getNodeParameter('event') as keyof typeof events;
     const configuration = events[event];
-    const outputVariables = event === 'completedFlow' ? String(this.getNodeParameter('outputVariables', '')).trim() : '';
+
+    const additionalOptions = event === 'completedFlow'
+        ? (this.getNodeParameter('additionalOptions', {}) as IDataObject)
+        : {};
+
+    const outputVariables = String(additionalOptions.outputVariables ?? '').trim();
 
     const response = (await this.helpers.httpRequestWithAuthentication.call(
-      this,
-      'mexichatApi',
-      {
-        method: 'GET',
-        url: `https://api.mexichat.tech/v1/integrations/${configuration.path}`,
-        json: true,
-        ...(outputVariables ? { qs: { outputVariables } } : {}),
-      },
+        this,
+        'mexichatApi',
+        {
+          method: 'GET',
+          url: `https://api.mexichat.tech/v1/integrations/${configuration.path}`,
+          json: true,
+          ...(outputVariables ? { qs: { outputVariables } } : {}),
+        },
     )) as MexichatEvent[];
 
     if (!Array.isArray(response)) {
       throw new NodeOperationError(
-        this.getNode(),
-        'Expected an array of events from the API',
+          this.getNode(),
+          'Expected an array of events from the API',
       );
     }
 
     const records = response.map((record) => {
       const timestamp = Date.parse(
-        String(record[configuration.timestamp]),
+          String(record[configuration.timestamp]),
       );
 
       if (!record.id || !Number.isFinite(timestamp)) {
         throw new NodeOperationError(
-          this.getNode(),
-          'An event contains an invalid ID or timestamp',
+            this.getNode(),
+            'An event contains an invalid ID or timestamp',
         );
       }
 
@@ -135,8 +153,8 @@ export class MexichatTrigger implements INodeType {
       const latest = records.at(-1);
 
       return latest
-        ? [this.helpers.returnJsonArray([latest.record])]
-        : null;
+          ? [this.helpers.returnJsonArray([latest.record])]
+          : null;
     }
 
     const staticData = this.getWorkflowStaticData('node');
@@ -146,30 +164,30 @@ export class MexichatTrigger implements INodeType {
     const previousTimestamp = staticData[timestampKey];
 
     const latestTimestamp = records.length
-      ? records[records.length - 1].timestamp
-      : 0;
+        ? records[records.length - 1].timestamp
+        : 0;
 
     if (typeof previousTimestamp !== 'number') {
       staticData[timestampKey] = latestTimestamp;
 
       staticData[idsKey] = records
-        .filter((item) => item.timestamp === latestTimestamp)
-        .map((item) => item.record.id);
+          .filter((item) => item.timestamp === latestTimestamp)
+          .map((item) => item.record.id);
 
       return null;
     }
 
     const previousIds = new Set(
-      Array.isArray(staticData[idsKey])
-        ? (staticData[idsKey] as string[])
-        : [],
+        Array.isArray(staticData[idsKey])
+            ? (staticData[idsKey] as string[])
+            : [],
     );
 
     const newRecords = records.filter(
-      ({ record, timestamp }) =>
-        timestamp > previousTimestamp ||
-        (timestamp === previousTimestamp &&
-          !previousIds.has(record.id)),
+        ({ record, timestamp }) =>
+            timestamp > previousTimestamp ||
+            (timestamp === previousTimestamp &&
+                !previousIds.has(record.id)),
     );
 
     if (!newRecords.length) {
@@ -177,12 +195,12 @@ export class MexichatTrigger implements INodeType {
     }
 
     const currentTimestamp = Math.max(
-      previousTimestamp,
-      latestTimestamp,
+        previousTimestamp,
+        latestTimestamp,
     );
 
     const currentIds = new Set(
-      currentTimestamp === previousTimestamp ? previousIds : [],
+        currentTimestamp === previousTimestamp ? previousIds : [],
     );
 
     for (const { record, timestamp } of records) {
@@ -196,7 +214,7 @@ export class MexichatTrigger implements INodeType {
 
     return [
       this.helpers.returnJsonArray(
-        newRecords.map((item) => item.record),
+          newRecords.map((item) => item.record),
       ),
     ];
   }
